@@ -44,28 +44,30 @@ export async function* syncTree(eventID: NoteID | string, pool: TreeSyncPool): A
             throw stream;
         }
 
-        let eoseCount = 0;
-        for await (const msg of stream.chan) {
-            if (msg.res.type == "EOSE") {
-                eoseCount++;
-                if (eoseCount >= relayCount) {
-                    break;
+        try {
+            let eoseCount = 0;
+            for await (const msg of stream.chan) {
+                if (msg.res.type == "EOSE") {
+                    eoseCount++;
+                    if (eoseCount >= relayCount) {
+                        break;
+                    }
+                    continue;
                 }
-                continue;
-            }
-            if (msg.res.type == "NOTICE") {
-                throw new Error(msg.res.note);
-            }
+                if (msg.res.type == "NOTICE") {
+                    throw new Error(msg.res.note);
+                }
 
-            const event = msg.res.event;
-            if (seen.has(event.id)) {
-                continue;
+                const event = msg.res.event;
+                if (seen.has(event.id)) {
+                    continue;
+                }
+                seen.add(event.id);
+                queue.push(event.id);
+                yield event;
             }
-            seen.add(event.id);
-            queue.push(event.id);
-            yield event;
+        } finally {
+            await pool.closeSub(subID);
         }
-
-        await pool.closeSub(subID);
     }
 }

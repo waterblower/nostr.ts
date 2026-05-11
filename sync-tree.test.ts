@@ -67,3 +67,16 @@ Deno.test("syncTree yields the root event and descendants without duplicates", a
     assertEquals(synced, ["root", "child", "grandchild"]);
     assertEquals(pool.closedSubs.length, 3);
 });
+
+Deno.test("syncTree closes the active subscription when the caller stops early", async () => {
+    const root = event("root");
+    const child = event("child", [["e", "root"]]);
+    const pool = new MockPool([root, child]);
+
+    for await (const event of syncTree("root", pool)) {
+        assertEquals(event.id, "root");
+        break;
+    }
+
+    assertEquals(pool.closedSubs.length, 1);
+});
